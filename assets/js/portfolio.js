@@ -116,7 +116,8 @@ function selectLocation(id, shouldMove = true) {
 		if (avatar.position.distanceTo(avatarTarget) > 0.1) {
 			moveStart = avatar.position.clone();
 			moveStartedAt = performance.now();
-			moveDuration = Math.max(1800, avatar.position.distanceTo(avatarTarget) / 1.8 * 1000);
+			const travelSpeed = id === 'home' ? 3.8 : 1.8;
+			moveDuration = Math.max(1400, avatar.position.distanceTo(avatarTarget) / travelSpeed * 1000);
 		} else {
 			moveStart = null;
 		}
@@ -335,6 +336,7 @@ try {
 	]);
 	makeRoad([[-1.5, -2.4], [-2.2, 0], [-4.4, 2.6], [-6, 4.1]]);
 	makeRoad([[-1.5, -2.4], [1.3, -0.7], [4, 1.8], [6.3, 4]]);
+	makeRoad([[-0.8, -1], [0.2, 1.2], [1.1, 3.2], [0.4, 4.4]], 0.7);
 
 	function makeHouse(x, z, scale = 1, colors = {}) {
 		const group = new THREE.Group();
@@ -376,6 +378,63 @@ try {
 		addMesh(new THREE.BoxGeometry(0.45, 0.84, 0.12), mat('#a27853'), group, -0.8, 0.52, 1.11);
 	}
 	makeOffice();
+
+	function makePlayground(x, z) {
+		const park = new THREE.Group();
+		park.position.set(x, 0, z);
+		island.add(park);
+		addMesh(new THREE.CircleGeometry(2.35, 40), mat('#aac487'), park, 0, 0.205, 0, false, true).rotation.x = -Math.PI / 2;
+		const border = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.075, 7, 40), mat('#e0c995'));
+		border.rotation.x = -Math.PI / 2;
+		border.position.y = 0.22;
+		park.add(border);
+
+		const steel = mat('#637f79');
+		const red = mat('#d98262');
+		const yellow = mat('#e8c66f');
+		const blue = mat('#78a8b2');
+		const slide = new THREE.Group();
+		slide.position.set(-0.95, 0.22, -0.2);
+		park.add(slide);
+		addMesh(new THREE.BoxGeometry(0.82, 0.13, 0.72), yellow, slide, 0, 1.06, 0);
+		for (const xOffset of [-0.31, 0.31]) {
+			addRod(slide, [xOffset, 0, -0.25], [xOffset, 1.08, -0.25], 0.055, steel);
+			addRod(slide, [xOffset, 0, 0.25], [xOffset, 1.08, 0.25], 0.055, steel);
+		}
+		const slideSurface = addMesh(new THREE.BoxGeometry(0.72, 0.1, 1.45), blue, slide, 0, 0.52, 0.78);
+		slideSurface.rotation.x = 0.55;
+		for (const xOffset of [-0.39, 0.39]) {
+			const rail = addMesh(new THREE.BoxGeometry(0.08, 0.14, 1.45), red, slide, xOffset, 0.67, 0.78);
+			rail.rotation.x = 0.55;
+		}
+
+		const swing = new THREE.Group();
+		swing.position.set(0.95, 0.22, -0.2);
+		park.add(swing);
+		for (const xOffset of [-0.9, 0.9]) {
+			addRod(swing, [xOffset, 0, 0], [xOffset * 0.72, 1.9, 0], 0.06, steel);
+			addRod(swing, [xOffset, 0, -0.85], [xOffset * 0.72, 1.9, -0.85], 0.06, steel);
+		}
+		addMesh(new THREE.BoxGeometry(1.48, 0.1, 0.1), yellow, swing, 0, 1.9, -0.42);
+		for (const xOffset of [-0.35, 0.35]) {
+			for (const zOffset of [-0.66, -0.18]) {
+				addRod(swing, [xOffset, 0.65, zOffset], [xOffset * 0.72, 1.85, -0.42], 0.025, steel);
+			}
+			addMesh(new THREE.BoxGeometry(0.45, 0.11, 0.3), red, swing, xOffset, 0.62, -0.42);
+		}
+
+		const seesaw = new THREE.Group();
+		seesaw.position.set(0, 0.22, 1.55);
+		park.add(seesaw);
+		addMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 8), steel, seesaw, 0, 0.28, 0);
+		const board = addMesh(new THREE.BoxGeometry(0.14, 0.12, 1.65), red, seesaw, 0, 0.56, 0);
+		board.rotation.x = -0.12;
+		for (const zOffset of [-0.68, 0.68]) {
+			addMesh(new THREE.BoxGeometry(0.45, 0.1, 0.12), yellow, seesaw, 0, 0.68, zOffset);
+			addMesh(new THREE.BoxGeometry(0.08, 0.34, 0.08), steel, seesaw, 0, 0.78, zOffset);
+		}
+	}
+	makePlayground(0.2, 5.2);
 
 	// Trees and shrubs give the map a little life and help it read like a small place.
 	function makeTree(x, z, scale = 1, leafColor = '#598b60') {
@@ -437,26 +496,78 @@ try {
 	function makeBike(radius, angle, direction, speed) {
 		const bike = new THREE.Group();
 		island.add(bike);
-		const frameMaterial = mat('#d88f5c');
-		const wheelMaterial = mat('#414b47');
+		const frameMaterial = mat('#535c55');
+		const metal = mat('#a8aaa0');
+		const tankMaterial = mat('#596c62');
+		const tireMaterial = mat('#323936');
 		const wheelDetails = [];
-		for (const z of [-0.43, 0.43]) {
-			const wheel = addMesh(new THREE.TorusGeometry(0.2, 0.045, 7, 14), wheelMaterial, bike, 0, 0.22, z, true, false);
+		for (const z of [-0.68, 0.68]) {
+			const wheel = addMesh(new THREE.TorusGeometry(0.3, 0.075, 8, 18), tireMaterial, bike, 0, 0.32, z, true, false);
 			wheel.rotation.y = Math.PI / 2;
 			wheelDetails.push(wheel);
+			const hub = addMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 12), metal, bike, 0, 0.32, z);
+			hub.rotation.z = Math.PI / 2;
 		}
-		addRod(bike, [0, 0.22, -0.43], [0, 0.57, 0], 0.045, frameMaterial);
-		addRod(bike, [0, 0.22, 0.43], [0, 0.57, 0], 0.045, frameMaterial);
-		addRod(bike, [0, 0.57, 0], [0, 0.22, 0.43], 0.045, frameMaterial);
-		addRod(bike, [0, 0.57, 0], [0, 0.65, -0.25], 0.05, frameMaterial);
-		addRod(bike, [0, 0.65, -0.25], [0, 0.22, -0.43], 0.04, frameMaterial);
-		addRod(bike, [0, 0.67, -0.27], [0, 0.67, -0.48], 0.035, mat('#494b43'));
+		addRod(bike, [0, 0.32, -0.68], [0, 0.82, -0.2], 0.055, frameMaterial);
+		addRod(bike, [0, 0.32, 0.68], [0, 0.82, -0.2], 0.055, frameMaterial);
+		addRod(bike, [0, 0.82, -0.2], [0, 0.64, 0.52], 0.055, frameMaterial);
+		addRod(bike, [0, 0.64, 0.52], [0, 0.32, 0.68], 0.045, metal);
+		addRod(bike, [0, 0.64, 0.52], [0, 1.28, 0.53], 0.055, metal);
+		addRod(bike, [0, 0.32, -0.68], [0, 0.92, -0.48], 0.045, metal);
+		addMesh(new THREE.BoxGeometry(0.5, 0.42, 0.45), mat('#8b9187'), bike, 0, 0.62, 0.02);
+		addMesh(new THREE.SphereGeometry(1, 14, 10), tankMaterial, bike, 0, 0.99, 0.04).scale.set(0.43, 0.31, 0.52);
+		addMesh(new THREE.BoxGeometry(0.49, 0.13, 0.63), mat('#353d39'), bike, 0, 1.02, -0.48);
+		addMesh(new THREE.BoxGeometry(0.56, 0.16, 0.3), tankMaterial, bike, 0, 1.18, -0.89);
+		addRod(bike, [0.34, 0.48, 0.15], [0.38, 0.48, -0.55], 0.075, metal);
+
+		const headlampRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 8, 18), mat('#4c5550'));
+		headlampRing.position.set(0, 1.22, 0.65);
+		bike.add(headlampRing);
+		const headlamp = new THREE.Mesh(
+			new THREE.SphereGeometry(0.17, 12, 10),
+			new THREE.MeshStandardMaterial({ color: '#f5e4ad', emissive: '#6f5c2e', emissiveIntensity: 0.35 })
+		);
+		headlamp.position.set(0, 1.22, 0.68);
+		bike.add(headlamp);
+		addMesh(new THREE.BoxGeometry(0.8, 0.055, 0.08), mat('#353d39'), bike, 0, 1.4, 0.48);
+		for (const x of [-0.48, 0.48]) {
+			addRod(bike, [x * 0.55, 1.4, 0.48], [x, 1.8, 0.45], 0.025, metal);
+			const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mat('#454d48'));
+			mirror.scale.set(1, 0.8, 0.35);
+			mirror.position.set(x, 1.82, 0.45);
+			bike.add(mirror);
+		}
+
+		const badgeCanvas = document.createElement('canvas');
+		badgeCanvas.width = 256;
+		badgeCanvas.height = 64;
+		const badgeContext = badgeCanvas.getContext('2d');
+		if (!badgeContext) throw new Error('Unable to create motorcycle badge texture');
+		badgeContext.fillStyle = '#38433d';
+		badgeContext.fillRect(0, 0, badgeCanvas.width, badgeCanvas.height);
+		badgeContext.fillStyle = '#f2d394';
+		badgeContext.font = 'bold 29px Arial';
+		badgeContext.textAlign = 'center';
+		badgeContext.textBaseline = 'middle';
+		badgeContext.fillText('TVS RONIN', badgeCanvas.width / 2, badgeCanvas.height / 2);
+		const badgeTexture = new THREE.CanvasTexture(badgeCanvas);
+		badgeTexture.colorSpace = THREE.SRGBColorSpace;
+		const badgeMaterial = new THREE.MeshBasicMaterial({ map: badgeTexture });
+		for (const side of [-1, 1]) {
+			const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), badgeMaterial);
+			badge.position.set(side * 0.426, 0.99, 0.05);
+			badge.rotation.y = side * Math.PI / 2;
+			bike.add(badge);
+		}
+
 		const rider = new THREE.Group();
 		bike.add(rider);
-		addMesh(new THREE.BoxGeometry(0.24, 0.3, 0.22), mat('#7184a1'), rider, 0, 0.93, 0.03);
-		addMesh(new THREE.SphereGeometry(0.15, 8, 8), mat('#dba879'), rider, 0, 1.2, 0.1);
-		addMesh(new THREE.BoxGeometry(0.28, 0.1, 0.28), mat('#39453e'), rider, 0, 1.31, 0.08);
-		vehicles.push({ group: bike, wheels: wheelDetails, radius, angle, direction, speed, bike: true });
+		addMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), mat('#3f6170'), rider, 0, 1.42, -0.03);
+		addMesh(new THREE.SphereGeometry(0.17, 10, 8), mat('#dba879'), rider, 0, 1.72, 0.02);
+		addMesh(new THREE.SphereGeometry(0.19, 10, 8), mat('#414b47'), rider, 0, 1.82, 0.02);
+		addRod(rider, [-0.11, 1.28, 0], [-0.33, 1.38, 0.45], 0.06, mat('#3f6170'));
+		addRod(rider, [0.11, 1.28, 0], [0.33, 1.38, 0.45], 0.06, mat('#3f6170'));
+		vehicles.push({ group: bike, wheels: wheelDetails, radius, angle, direction, speed });
 	}
 
 	makeCar('#d78963', 8.82, 0.2, 1, 0.22);
@@ -530,8 +641,8 @@ try {
 		return { group: dog, legs, tail, home: dog.position.clone() };
 	}
 	const dogs = [
-		makeDog('#d29a63', -5.8, -3.4),
-		makeDog('#f0e2c7', -6.7, -3.1)
+		makeDog('#d29a63', -7.8, -5.4),
+		makeDog('#f0e2c7', -4.2, -6.5)
 	];
 
 	// Little grass tufts around the edge add depth without making the map busy.
@@ -654,6 +765,7 @@ try {
 		});
 
 		const isWalking = avatar.position.distanceTo(avatarTarget) > 0.04;
+		const isComingHome = activeLocation === 'home' && isWalking;
 		if (isWalking && moveStart) {
 			const progress = Math.min((performance.now() - moveStartedAt) / moveDuration, 1);
 			const eased = progress * progress * (3 - 2 * progress);
@@ -664,27 +776,35 @@ try {
 			if (progress >= 1) moveStart = null;
 		}
 		const walkingNow = avatar.position.distanceTo(avatarTarget) > 0.04;
-		avatar.position.y = walkingNow ? 0.17 + Math.abs(Math.sin(elapsed * 6)) * 0.045 : 0.17;
+		const isRunning = isComingHome && walkingNow;
+		avatar.position.y = walkingNow ? 0.17 + Math.abs(Math.sin(elapsed * (isRunning ? 10 : 6))) * (isRunning ? 0.085 : 0.045) : 0.17;
 		limbPivots.forEach((pivot, index) => {
-			pivot.rotation.x = walkingNow ? Math.sin(elapsed * 6 + (index < 2 ? 0 : Math.PI)) * 0.38 : 0;
+			const stride = isRunning ? 10 : 6;
+			const strideSize = isRunning ? 0.72 : 0.38;
+			pivot.rotation.x = walkingNow ? Math.sin(elapsed * stride + (index < 2 ? 0 : Math.PI)) * strideSize : 0;
 		});
-		const isComingHome = activeLocation === 'home' && walkingNow;
+		const homeDistance = avatar.position.distanceTo(avatarTarget);
+		const greetingChase = isRunning && homeDistance < 5;
 		const walkDirection = avatarTarget.clone().sub(moveStart || avatar.position).setY(0).normalize();
+		const homeSide = new THREE.Vector3(-walkDirection.z, 0, walkDirection.x);
 		dogs.forEach((dog, index) => {
-			const side = index === 0 ? 0.55 : -0.55;
-			const desiredPosition = isComingHome
-				? avatar.position.clone()
-					.addScaledVector(walkDirection, -1.05 - index * 0.48)
-					.add(new THREE.Vector3(-walkDirection.z * side, 0, walkDirection.x * side))
+			const side = index === 0 ? 1 : -1;
+			const desiredPosition = greetingChase
+				? avatarTarget.clone().addScaledVector(homeSide, side * 2.1)
 				: dog.home;
 			const distance = dog.group.position.distanceTo(desiredPosition);
-			const speed = isComingHome ? 4.6 : 1.2;
+			const speed = greetingChase ? 3.2 : 1.4;
 			dog.group.position.lerp(desiredPosition, Math.min(1, speed * delta / Math.max(distance, 0.001)));
-			dog.group.position.y = 0.2 + (isComingHome ? Math.abs(Math.sin(elapsed * 11 + index)) * 0.045 : 0);
-			dog.group.rotation.y = isComingHome ? avatar.rotation.y : 0;
-			dog.tail.rotation.x = Math.sin(elapsed * (isComingHome ? 9 : 4) + index) * (isComingHome ? 0.45 : 0.28);
+			dog.group.position.y = 0.2 + (greetingChase ? Math.abs(Math.sin(elapsed * 11 + index)) * 0.045 : 0);
+			if (greetingChase) {
+				const towardAvatar = avatar.position.clone().sub(dog.group.position);
+				dog.group.rotation.y = Math.atan2(towardAvatar.x, towardAvatar.z);
+			} else {
+				dog.group.rotation.y = 0;
+			}
+			dog.tail.rotation.x = Math.sin(elapsed * (greetingChase ? 9 : 4) + index) * (greetingChase ? 0.45 : 0.28);
 			dog.legs.forEach((leg, legIndex) => {
-				leg.rotation.x = isComingHome ? Math.sin(elapsed * 11 + legIndex * Math.PI) * 0.45 : 0;
+				leg.rotation.x = greetingChase ? Math.sin(elapsed * 11 + legIndex * Math.PI) * 0.45 : 0;
 			});
 		});
 		hotspots.forEach((spot) => {
