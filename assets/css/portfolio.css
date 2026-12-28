@@ -94,7 +94,7 @@ h1 span { color: #79947e; }
 	background: #dcece4;
 	box-shadow: 0 15px 40px #294b3010, inset 0 0 0 7px #ffffff42;
 }
-.map-sky { position: absolute; z-index: -1; inset: 0; background: linear-gradient(160deg, #dcece5 0%, #eff2df 58%, #e8eee1 100%); }
+.map-sky { position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, #c9e6ef 0%, #e2eee8 47%, #f5efd9 76%, #dce9d9 100%); }
 #world-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; outline: 0; cursor: grab; }
 #world-canvas:active { cursor: grabbing; }
 .map-label {

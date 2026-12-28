@@ -138,7 +138,7 @@ try {
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 	const scene = new THREE.Scene();
-	const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+	const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 300);
 	const cameraTarget = new THREE.Vector3(0, 0.1, 0);
 	const cameraDistance = 37;
 	const cameraSpherical = new THREE.Spherical(cameraDistance, 0.84, 0.12);
@@ -159,7 +159,9 @@ try {
 	const grassLightMat = mat('#a8c58d');
 	const soilMat = mat('#bd966a');
 	const waterMat = mat('#9fc9c3');
-	const pathMat = mat('#e8d2a8');
+	const shoulderMat = mat('#bca981');
+	const asphaltMat = mat('#697873');
+	const laneMarkingMat = mat('#f3e5b9');
 
 	function addMesh(geometry, material, parent, x, y, z, cast = true, receive = true) {
 		const mesh = new THREE.Mesh(geometry, material);
@@ -169,6 +171,90 @@ try {
 		parent.add(mesh);
 		return mesh;
 	}
+
+	const landscape = new THREE.Group();
+	scene.add(landscape);
+	function makeMountain(x, height, radius, color, snowy) {
+		const z = -84;
+		const mountain = new THREE.Group();
+		mountain.position.set(x, 12, z);
+		landscape.add(mountain);
+		const body = addMesh(new THREE.ConeGeometry(radius * 0.82, height * 0.8, 7, 1), mat(color), mountain, 0, height * 0.4, 0, false, false);
+		body.rotation.y = x * 0.03;
+		if (snowy) {
+			const cap = addMesh(new THREE.ConeGeometry(radius * 0.25, height * 0.2, 7, 1), mat('#f4f1e4'), mountain,
+				0, height * 0.68, 0, false, false);
+			cap.rotation.y = body.rotation.y;
+		}
+		const foothill = addMesh(new THREE.IcosahedronGeometry(1, 1), mat('#809c83'), landscape,
+			x + radius * 0.7, 12.3, z, false, false);
+		foothill.scale.set(radius * 0.95, height * 0.16, radius * 0.72);
+	}
+
+	const ridge = [-36, -27, -18, -9, 0, 9, 18, 27, 36];
+	ridge.forEach((x, i) => {
+		makeMountain(
+			x,
+			i % 3 === 0 ? 13 : 9 + (i % 3),
+			i % 2 === 0 ? 7 : 5.5,
+			i % 2 === 0 ? '#91aaa4' : '#829b96',
+			i % 4 === 0
+		);
+	});
+
+	const skyDecor = new THREE.Group();
+	scene.add(skyDecor);
+	const sunOrb = new THREE.Group();
+	sunOrb.position.set(-12, 9.5, -50);
+	skyDecor.add(sunOrb);
+	const sunDisc = new THREE.Mesh(
+		new THREE.SphereGeometry(1.45, 20, 16),
+		new THREE.MeshBasicMaterial({ color: '#ffe2a0' })
+	);
+	sunOrb.add(sunDisc);
+	const sunHalo = new THREE.Mesh(
+		new THREE.TorusGeometry(1.95, 0.08, 6, 40),
+		new THREE.MeshBasicMaterial({ color: '#fff0c1', transparent: true, opacity: 0.72 })
+	);
+	sunOrb.add(sunHalo);
+
+	const moonOrb = new THREE.Group();
+	moonOrb.position.set(12, 9.5, -50);
+	skyDecor.add(moonOrb);
+	const moonDisc = new THREE.Mesh(
+		new THREE.SphereGeometry(1.3, 20, 16),
+		new THREE.MeshBasicMaterial({ color: '#f4f3df' })
+	);
+	moonOrb.add(moonDisc);
+	const moonShadow = new THREE.Mesh(
+		new THREE.SphereGeometry(1.2, 20, 16),
+		new THREE.MeshBasicMaterial({ color: '#9ab2b8' })
+	);
+	moonShadow.position.set(0.56, 0.12, 0.42);
+	moonOrb.add(moonShadow);
+
+	const clouds = [];
+	function makeCloud(x, y, z, scale) {
+		const cloud = new THREE.Group();
+		cloud.position.set(x, y, z);
+		cloud.scale.setScalar(scale);
+		skyDecor.add(cloud);
+		const cloudMaterial = new THREE.MeshBasicMaterial({ color: '#fffdf1', transparent: true, opacity: 0.76 });
+		[
+			[0, 0, 0, 1.1, 0.43, 0.55],
+			[-0.65, -0.08, 0.02, 0.68, 0.34, 0.48],
+			[0.62, -0.08, -0.02, 0.72, 0.37, 0.5],
+			[0.08, 0.25, 0, 0.72, 0.46, 0.48]
+		].forEach(([cx, cy, cz, sx, sy, sz]) => {
+			const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), cloudMaterial);
+			puff.position.set(cx, cy, cz);
+			puff.scale.set(sx, sy, sz);
+			cloud.add(puff);
+		});
+		clouds.push({ group: cloud, homeX: x });
+	}
+	makeCloud(-19, 5, -52, 1.5);
+	makeCloud(19, 4, -54, 1.35);
 
 	const island = new THREE.Group();
 	scene.add(island);
@@ -201,32 +287,54 @@ try {
 		dash.rotation.y = -angle;
 	}
 
-	// A winding path connects the places without obscuring the island's greenery.
-	const pathCurve = new THREE.CatmullRomCurve3([
-		new THREE.Vector3(-7.3, 0.25, -4.4),
-		new THREE.Vector3(-4.3, 0.25, -2.1),
-		new THREE.Vector3(-1.5, 0.25, -2.6),
-		new THREE.Vector3(1.6, 0.25, -1.8),
-		new THREE.Vector3(4.3, 0.25, -3.1),
-		new THREE.Vector3(6.7, 0.25, -4.8)
+	function makeRoad(points, width = 0.82) {
+		const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+		const segments = Math.max(24, Math.ceil(curve.getLength() * 5));
+
+		function addRibbon(ribbonWidth, y, material) {
+			const positions = [];
+			const indices = [];
+			for (let i = 0; i <= segments; i++) {
+				const t = i / segments;
+				const point = curve.getPointAt(t);
+				const tangent = curve.getTangentAt(t).setY(0).normalize();
+				const side = new THREE.Vector3(-tangent.z, 0, tangent.x).multiplyScalar(ribbonWidth / 2);
+				positions.push(point.x + side.x, y, point.z + side.z);
+				positions.push(point.x - side.x, y, point.z - side.z);
+				if (i < segments) {
+					const current = i * 2;
+					indices.push(current, current + 1, current + 2, current + 1, current + 3, current + 2);
+				}
+			}
+			const geometry = new THREE.BufferGeometry();
+			geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+			geometry.setIndex(indices);
+			geometry.computeVertexNormals();
+			const surface = new THREE.Mesh(geometry, material);
+			surface.material.side = THREE.DoubleSide;
+			surface.receiveShadow = true;
+			island.add(surface);
+		}
+
+		addRibbon(width + 0.18, 0.224, shoulderMat);
+		addRibbon(width, 0.245, asphaltMat);
+
+		const dashCount = Math.max(5, Math.floor(curve.getLength() / 0.85));
+		for (let i = 0; i < dashCount; i++) {
+			const t = (i + 0.5) / dashCount;
+			const point = curve.getPointAt(t);
+			const tangent = curve.getTangentAt(t);
+			const dash = addMesh(new THREE.BoxGeometry(0.045, 0.018, 0.3), laneMarkingMat, island,
+				point.x, 0.263, point.z, false, false);
+			dash.rotation.y = Math.atan2(tangent.x, tangent.z);
+		}
+	}
+
+	makeRoad([
+		[-7.3, -4.4], [-4.3, -2.1], [-1.5, -2.6], [1.6, -1.8], [4.3, -3.1], [6.7, -4.8]
 	]);
-	const path = new THREE.Mesh(new THREE.TubeGeometry(pathCurve, 36, 0.43, 7, false), pathMat);
-	path.receiveShadow = true;
-	island.add(path);
-	const lowerPathCurve = new THREE.CatmullRomCurve3([
-		new THREE.Vector3(-1.5, 0.25, -2.4),
-		new THREE.Vector3(-2.2, 0.25, 0),
-		new THREE.Vector3(-4.4, 0.25, 2.6),
-		new THREE.Vector3(-6, 0.25, 4.1)
-	]);
-	island.add(new THREE.Mesh(new THREE.TubeGeometry(lowerPathCurve, 24, 0.4, 7, false), pathMat));
-	const contactPathCurve = new THREE.CatmullRomCurve3([
-		new THREE.Vector3(-1.5, 0.25, -2.4),
-		new THREE.Vector3(1.3, 0.25, -0.7),
-		new THREE.Vector3(4, 0.25, 1.8),
-		new THREE.Vector3(6.3, 0.25, 4)
-	]);
-	island.add(new THREE.Mesh(new THREE.TubeGeometry(contactPathCurve, 24, 0.4, 7, false), pathMat));
+	makeRoad([[-1.5, -2.4], [-2.2, 0], [-4.4, 2.6], [-6, 4.1]]);
+	makeRoad([[-1.5, -2.4], [1.3, -0.7], [4, 1.8], [6.3, 4]]);
 
 	function makeHouse(x, z, scale = 1, colors = {}) {
 		const group = new THREE.Group();
@@ -516,10 +624,21 @@ try {
 		requestAnimationFrame(render);
 		const delta = Math.min(clock.getDelta(), 0.05);
 		const elapsed = clock.elapsedTime;
+		sunHalo.rotation.z += delta * 0.12;
+		sunOrb.position.y = 9.5 + Math.sin(elapsed * 0.18) * 0.35;
+		moonOrb.position.y = 9.5 + Math.sin(elapsed * 0.16 + 1.4) * 0.25;
+		clouds.forEach((cloud, index) => {
+			cloud.group.position.x = cloud.homeX + Math.sin(elapsed * 0.08 + index) * 0.65;
+		});
 		cameraSpherical.theta += (dragX - cameraSpherical.theta) * 0.06;
 		cameraSpherical.phi = THREE.MathUtils.clamp(cameraSpherical.phi + (dragY + 0.84 - cameraSpherical.phi) * 0.06, 0.62, 1.2);
 		camera.position.setFromSpherical(cameraSpherical).add(cameraTarget);
 		camera.lookAt(cameraTarget);
+		camera.updateMatrixWorld(true);
+		skyDecor.position.copy(camera.position);
+		skyDecor.quaternion.copy(camera.quaternion);
+		landscape.position.copy(camera.position);
+		landscape.quaternion.copy(camera.quaternion);
 
 		vehicles.forEach((vehicle) => {
 			vehicle.angle += vehicle.direction * vehicle.speed * delta;
